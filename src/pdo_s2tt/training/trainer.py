@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import copy
+import hashlib
 import math
 import threading
 from types import MethodType
@@ -32,6 +33,31 @@ def _instance_methods(instance, replacements):
                 instance.__dict__.pop(name, None)
             else:
                 setattr(instance, name, value)
+
+
+
+def _leading_silence_pcm(seed: int, row_id: str, seconds: float = 2.0) -> bytes:
+    """Deterministically generate digital-zero or quiet room-floor leading PCM."""
+    import numpy as np
+
+    samples = int(round(seconds * 16000))
+    digest = hashlib.sha256(f"leading_silence:{seed}:{row_id}".encode("utf-8")).digest()
+    bucket = digest[0] % 5
+    if bucket == 0:
+        return b"\x00\x00" * samples
+    rng = np.random.default_rng(int.from_bytes(digest[1:9], "little"))
+    if bucket == 1:
+        pcm = np.clip(np.round(rng.normal(0.0, 4.0, size=samples)), -32768, 32767).astype("<i2")
+    elif bucket == 2:
+        pcm = np.clip(np.round(rng.normal(0.0, 16.0, size=samples)), -32768, 32767).astype("<i2")
+    elif bucket == 3:
+        pcm = np.clip(np.round(rng.normal(0.0, 48.0, size=samples)), -32768, 32767).astype("<i2")
+    else:
+        t = np.arange(samples, dtype=np.float32) / 16000.0
+        freq = 50.0 if (digest[9] % 2 == 0) else 60.0
+        wave = 24.0 * np.sin(2.0 * math.pi * freq * t) + rng.normal(0.0, 12.0, size=samples)
+        pcm = np.clip(np.round(wave), -32768, 32767).astype("<i2")
+    return pcm.tobytes()
 
 
 def rollout(model: TrainingModel, row: dict, seed: int) -> dict:
@@ -122,7 +148,15 @@ def rollout(model: TrainingModel, row: dict, seed: int) -> dict:
     }), torch.inference_mode():
         model.prepare(row["target_lang"])
         observed = []
-        for pcm, final in packets(read_wav(row["audio"]), 0.1):
+        raw_pcm = read_wav(row["audio"])
+        leading_silence_seconds = 0.0
+        if (
+            len(raw_pcm) <= 20 * 16000 * 2
+            and hashlib.md5(f"{seed}:{row['id']}".encode("utf-8")).digest()[0] < 26
+        ):
+            leading_silence_seconds = 2.0
+            raw_pcm = _leading_silence_pcm(seed, str(row["id"]), seconds=leading_silence_seconds) + raw_pcm
+        for pcm, final in packets(raw_pcm, 0.1):
             observed.extend(translator.accept_pcm(pcm, final=final))
     times = [float(event.audio_time) for event in observed]
     if len(times) != len(state["groups"]) or not times:
@@ -141,7 +175,10 @@ def rollout(model: TrainingModel, row: dict, seed: int) -> dict:
             "times": times,
         })
     advantages = persistent_delivery_returns(
-        trajectories, row["target_text"], row["target_lang"],
+        trajectories,
+        row["target_text"],
+        row["target_lang"],
+        leading_silence_seconds=leading_silence_seconds,
     )
     events = []
     for event, group in enumerate(state["groups"]):

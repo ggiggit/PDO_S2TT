@@ -64,6 +64,7 @@ def main() -> None:
     parser.add_argument("--base-model")
     parser.add_argument("--seed", type=int, default=52)
     parser.add_argument("--max-rounds", type=int)
+    parser.add_argument("--save-every-rounds", type=int, default=0, help="optional interval to save round snapshots for m_EOS tracking")
     parser.add_argument("--resume", type=Path, help="resume from training_state.pt")
     parser.add_argument("--smoke", action="store_true", help="one utterance per GPU and one update")
     args = parser.parse_args()
@@ -155,6 +156,10 @@ def main() -> None:
             checkpoint_temporary = checkpoint.with_suffix(".tmp")
             torch.save(policy, checkpoint_temporary)
             checkpoint_temporary.replace(checkpoint)
+            if args.save_every_rounds > 0 and (outer + 1) % args.save_every_rounds == 0:
+                snap_dir = args.output / "snapshots"
+                snap_dir.mkdir(parents=True, exist_ok=True)
+                torch.save(policy, snap_dir / f"pdo_s2tt_round_{outer + 1:04d}.pt")
             training_state = args.output / "training_state.pt"
             temporary = training_state.with_suffix(".tmp")
             torch.save({

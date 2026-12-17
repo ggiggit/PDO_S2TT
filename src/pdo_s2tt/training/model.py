@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import hashlib
 from pathlib import Path
 
 import torch
@@ -14,6 +15,14 @@ from .policy import install_masked_history
 
 
 SFT_CHECKPOINT_FORMAT = "pdo-s2tt-sft-v1"
+
+
+def _file_sha256(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def load_sft_checkpoint(path: str | Path) -> dict:
@@ -117,6 +126,8 @@ class TrainingModel:
         from qwen_asr import Qwen3ASRModel
         from streaming_s2tt.qwen_asr_streaming_runtime import PersistentQwenASRTranslator
 
+        self.sft_checkpoint_path = str(Path(checkpoint))
+        self.sft_checkpoint_sha256 = _file_sha256(checkpoint)
         self.payload = load_sft_checkpoint(checkpoint)
         local_base = Path("checkpoints/Qwen3-ASR-1.7B")
         model_id = base_model or (
@@ -224,6 +235,7 @@ class TrainingModel:
             "history_architecture": self.payload["history_architecture"],
             "source_artifacts": {
                 "initialization": "released PDO SFT checkpoint",
+                "sft_checkpoint_sha256": self.sft_checkpoint_sha256,
                 "training": "public PDO G=4 full-return recipe",
             },
         }

@@ -390,7 +390,7 @@ class DualStreamDecoder:
         max_source_tokens: int = 48,
         max_target_tokens: int = 32,
         no_repeat_ngram_size: int = 4,
-        target_no_repeat_ngram_size: int = 2,
+        target_no_repeat_ngram_size: int = 3,
         source_allowed_ids: Optional[Sequence[int]] = None,
         force_1d_position_ids: bool = False,
         latent_open_ids: Optional[Sequence[int]] = None,

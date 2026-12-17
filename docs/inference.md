@@ -87,13 +87,17 @@ python scripts/evaluate_fleurs.py \
 python scripts/evaluate_macro.py
 ```
 
-Inference is resumable: rerunning skips completed utterances. Add `--limit 1`
-to inference and evaluation for a one-example smoke test. Add `--skip-comet` for
-a quick deterministic-only check; the output then marks full reproduction as
-incomplete.
+Existing prediction files fail closed by default: pass `--resume` to continue an
+interrupted run only after verifying matching checkpoint SHA-256, manifest
+SHA-256, target language, execution mode, and `target_no_repeat_ngram_size`, or
+pass `--overwrite` to replace an existing file. Add `--limit 1` to inference and
+evaluation for a one-example smoke test. Add `--skip-comet` for a quick
+deterministic-only check; the output then marks full reproduction as incomplete.
 
 The checkpoint metadata enables its 24-second bounded window automatically.
-The command-line tools use the prewarmed CUDA-graph executor by default; pass
+Decoding uses `target_no_repeat_ngram_size = 3` by default (pass
+`--target-no-repeat-ngram-size 2` for legacy baseline comparison). The
+command-line tools use the prewarmed CUDA-graph executor by default; pass
 `--execution-mode eager` to run the unoptimized executor for comparison.
 
 ## Metric conventions

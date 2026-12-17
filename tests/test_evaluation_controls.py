@@ -157,3 +157,16 @@ def test_quality_metrics_resolves_pinned_comet_checkpoint(monkeypatch, tmp_path)
         "de",
     )
     assert result["COMET"] == 75.0
+
+
+def test_fleurs_read_jsonl_preserves_unicode_line_separators(tmp_path):
+    import importlib.util
+
+    sample = tmp_path / "sample.jsonl"
+    sample.write_text('{"id": "1", "text": "a\u2028b"}\n', encoding="utf-8")
+    for rel in ("scripts/infer_fleurs.py", "scripts/evaluate_fleurs.py", "scripts/evaluate_macro.py"):
+        spec = importlib.util.spec_from_file_location("mod", rel)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        rows = mod.read_jsonl(sample)
+        assert rows == [{"id": "1", "text": "a\u2028b"}]

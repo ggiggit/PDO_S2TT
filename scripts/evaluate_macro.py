@@ -29,15 +29,15 @@ PAPER_MACRO = {
 }
 
 RELEASED_MACRO = {
-    "BLEU": 31.23552256932576,
-    "COMET": 85.15942214353376,
-    "chrF++": 44.47087249813204,
-    "FRD": 2.278173815558047,
-    "FRD_P90": 2.3531,
-    "LAAL_CU": 3.0057108280348053,
-    "LAAL_CU_P90": 5.6052,
-    "RTF": 0.32125374597910716,
-    "NormErase": 0.9211050363254737,
+    "BLEU": 32.82735727224284,
+    "COMET": 85.55296421051025,
+    "chrF++": 45.11638864671701,
+    "FRD": 2.2710016862744067,
+    "FRD_P90": 2.2997,
+    "LAAL_CU": 3.0496198707565667,
+    "LAAL_CU_P90": 5.9196,
+    "RTF": 0.23510299412924016,
+    "NormErase": 0.9714043477686782,
 }
 
 
@@ -56,7 +56,7 @@ def read_jsonl(path: Path) -> list[dict]:
         )
     return [
         json.loads(line)
-        for line in path.read_text(encoding="utf-8").splitlines()
+        for line in path.read_text(encoding="utf-8").split("\n")
         if line
     ]
 

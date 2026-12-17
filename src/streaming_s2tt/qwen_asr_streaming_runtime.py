@@ -127,6 +127,35 @@ class QwenASRContinuousFrontend:
             raise ValueError("right context requires chunk_local frontend mode")
         self.context_pcm = bytearray()
         self.current_audio_samples = 0
+        self.max_retained_pcm_bytes = 0
+
+    def _retained_pcm_bytes(self) -> int:
+        return len(self.buffer) + len(self.prefix_pcm) + len(self.context_pcm)
+
+    def _record_retained_pcm(self) -> None:
+        self.max_retained_pcm_bytes = max(
+            self.max_retained_pcm_bytes, self._retained_pcm_bytes()
+        )
+
+    def retention_stats(self) -> dict[str, int | float | str]:
+        mode = (
+            "prefix"
+            if not self.chunk_local
+            else "rolling"
+            if self.context_samples
+            else "chunk_local"
+        )
+        return {
+            "mode": mode,
+            "context_seconds": self.context_samples / 16000.0,
+            "right_context_seconds": self.right_context_samples / 16000.0,
+            "retained_pcm_bytes": self._retained_pcm_bytes(),
+            "max_retained_pcm_bytes": int(self.max_retained_pcm_bytes),
+            "prefix_pcm_bytes": len(self.prefix_pcm),
+            "rolling_context_pcm_bytes": len(self.context_pcm),
+            "input_buffer_pcm_bytes": len(self.buffer),
+            "processed_audio_seconds": self.processed_samples / 16000.0,
+        }
 
     @torch.no_grad()
     def _encode_pcm(self, pcm: bytes) -> torch.Tensor:
@@ -529,7 +558,7 @@ class PersistentQwenASRTranslator:
         max_source_tokens: int = 48,
         max_target_tokens: int = 32,
         source_allowed_ids: Optional[set[int]] = None,
-        target_no_repeat_ngram_size: int = 2,
+        target_no_repeat_ngram_size: int = 3,
         chunk_seconds: float = 3.0,
         temperature: Optional[float] = None,
         temporally_coupled_sampling: bool = False,

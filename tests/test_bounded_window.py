@@ -105,3 +105,46 @@ def test_model_reset_reinstalls_window_for_each_session():
     assert second.retire_blocks == 6
     model.reset()
     assert model._window_controller is not second
+
+
+def test_real_decoder_physical_cache_length_and_frontend_pressure():
+    import torch
+    from streaming_s2tt.native_true_dual_stream import NativeTrueDualQwenDecoder
+    from streaming_s2tt.qwen_asr_streaming_runtime import QwenASRContinuousFrontend
+    from pdo_s2tt.bounded_window import bind_bounded_prefix_frontend
+
+    assert NativeTrueDualQwenDecoder._physical_cache_length(None, 0) == 0
+
+    class DummyCache:
+        def get_seq_length(self):
+            return 17
+
+    assert NativeTrueDualQwenDecoder._physical_cache_length(DummyCache(), 17) == 17
+    legacy = ((torch.zeros(1, 2, 11, 4), torch.zeros(1, 2, 11, 4)),)
+    assert NativeTrueDualQwenDecoder._physical_cache_length(legacy, 11) == 11
+
+    frontend = QwenASRContinuousFrontend.__new__(QwenASRContinuousFrontend)
+    frontend.chunk_samples = 4
+    frontend.buffer = bytearray()
+    frontend.prefix_pcm = bytearray()
+    frontend.processed_samples = 0
+    frontend.previous_prefix_frames = 0
+    frontend.chunk_local = False
+    frontend.context_samples = 0
+    frontend.right_context_samples = 0
+    frontend.context_pcm = bytearray()
+    frontend.current_audio_samples = 0
+    frontend.max_retained_pcm_bytes = 0
+    frontend._encode_prefix_delta = lambda: (
+        setattr(frontend, "previous_prefix_frames", frontend.previous_prefix_frames + 2)
+        or torch.zeros((2, 4))
+    )
+
+    bind_bounded_prefix_frontend(frontend, window_blocks=3, retire_blocks=1)
+    for _ in range(4):
+        out = frontend.accept(b"\x00" * 8, final=False)
+        assert len(out) == 1
+    stats = frontend.retention_stats()
+    assert stats["bounded_pressure_active"] is True
+    assert len(stats["bounded_slides"]) == 1
+    assert stats["max_retained_pcm_bytes"] == 24

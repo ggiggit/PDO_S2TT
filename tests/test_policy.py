@@ -31,3 +31,21 @@ def test_pdo_loss_applies_truncated_behavior_correction_at_unit_ratio():
     (gradient,) = torch.autograd.grad(loss, current)
     expected = -1.3 * torch.tensor([0.3, -0.2, 1.0]).exp().clamp(max=2.0)
     assert torch.allclose(gradient, expected)
+
+
+def test_leading_forbidden_ids_only_mask_first_token():
+    from pdo_s2tt.training.policy import _mask_logits
+
+    policy = {
+        "eos_id": 0,
+        "wait_ids": [],
+        "forbidden_ids": [],
+        "leading_forbidden_ids": [2],
+        "force_token_if_empty": False,
+        "no_repeat_ngram_size": 0,
+    }
+    logits = torch.tensor([[0.1, 0.2, 0.3]])
+    step0 = _mask_logits(logits, [], policy)
+    step1 = _mask_logits(logits, [1], policy)
+    assert torch.isneginf(step0[0, 2])
+    assert torch.isfinite(step1[0, 2])

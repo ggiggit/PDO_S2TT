@@ -14,18 +14,34 @@ from .revisions import QWEN3_ASR_REVISION
 
 
 CHECKPOINT_FORMAT = "pdo-s2tt-inference-v1"
+SFT_CHECKPOINT_FORMAT = "pdo-s2tt-sft-v1"
 
 
 def load_checkpoint(path: str | Path) -> dict:
     payload = torch.load(Path(path), map_location="cpu", weights_only=True)
-    required = {
+    infer_required = {
         "format", "model_id", "rounds", "adam_updates", "config",
         "llm_adapter", "history", "history_architecture", "source_artifacts",
     }
-    if set(payload) != required:
-        raise ValueError("checkpoint fields do not match the public inference format")
-    if payload["format"] != CHECKPOINT_FORMAT:
-        raise ValueError("expected the released PDO checkpoint format")
+    sft_required = {
+        "format", "model_id", "config", "llm_adapter", "history",
+        "history_architecture",
+    }
+    fmt = payload.get("format")
+    if fmt == CHECKPOINT_FORMAT:
+        if set(payload) != infer_required:
+            raise ValueError("checkpoint fields do not match the public inference format")
+    elif fmt == SFT_CHECKPOINT_FORMAT:
+        if set(payload) != sft_required:
+            raise ValueError("checkpoint fields do not match the public SFT checkpoint format")
+        payload = {
+            **payload,
+            "rounds": 0,
+            "adam_updates": 0,
+            "source_artifacts": {"sft_checkpoint": str(Path(path))},
+        }
+    else:
+        raise ValueError("expected the released PDO or SFT checkpoint format")
     if len(payload["llm_adapter"]) != 368 or len(payload["history"]) != 24:
         raise ValueError("checkpoint tensor inventory is incomplete")
     return payload
@@ -83,7 +99,8 @@ class PDOS2TT:
     def __init__(self, checkpoint: str | Path, target_language: str,
                  base_model: str | None = None,
                  device: str = "cuda:0",
-                 execution_mode: str = "eager") -> None:
+                 execution_mode: str = "eager",
+                 target_no_repeat_ngram_size: int | None = None) -> None:
         from qwen_asr import Qwen3ASRModel
         from streaming_s2tt.qwen_asr_streaming_runtime import PersistentQwenASRTranslator
 
@@ -116,6 +133,8 @@ class PDOS2TT:
             raise RuntimeError("the history-conditioned decoder was not installed exactly once")
         self._window_config = self.payload["config"].get("finite_window_runtime")
         self._window_controller = None
+        if target_no_repeat_ngram_size is not None:
+            self.translator.decoder.target_no_repeat_ngram_size = max(0, int(target_no_repeat_ngram_size))
         self._install_window()
         self.execution_mode = execution_mode
         self._execution_graphs = None

@@ -87,7 +87,8 @@ def _mask_logits(logits: torch.Tensor, generated: list[int], policy: dict) -> to
     current = logits.clone()
     current[:, policy["wait_ids"]] = -torch.inf
     current[:, policy["forbidden_ids"]] = -torch.inf
-    current[:, policy["leading_forbidden_ids"]] = -torch.inf
+    if not generated and policy["leading_forbidden_ids"]:
+        current[:, policy["leading_forbidden_ids"]] = -torch.inf
     if not generated and policy["force_token_if_empty"]:
         current[:, policy["eos_id"]] = -torch.inf
     width = policy["no_repeat_ngram_size"]

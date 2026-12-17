@@ -35,26 +35,26 @@ PAPER_RESULT = {
 }
 
 RELEASED_RESULT = {
-    "zh": {"BLEU": 38.0230, "COMET": 85.9467, "chrF++": 25.7337,
-           "FRD": 2.2477, "LAAL_CU": 3.4175, "RTF": 0.2457,
-           "NormErase": 1.0655},
-    "de": {"BLEU": 29.5141, "COMET": 84.0198, "chrF++": 56.9054,
-           "FRD": 2.2784, "LAAL_CU": 3.0362, "RTF": 0.3483,
-           "NormErase": 0.8868},
-    "es": {"BLEU": 23.3879, "COMET": 83.2551, "chrF++": 50.8711,
-           "FRD": 2.2852, "LAAL_CU": 2.6626, "RTF": 0.3314,
-           "NormErase": 0.6989},
-    "ja": {"BLEU": 27.8359, "COMET": 88.4308, "chrF++": 26.7103,
-           "FRD": 2.2757, "LAAL_CU": 3.5369, "RTF": 0.3228,
-           "NormErase": 1.2891},
-    "fr": {"BLEU": 37.4167, "COMET": 84.1447, "chrF++": 62.1339,
-           "FRD": 2.3039, "LAAL_CU": 2.3754, "RTF": 0.3581,
-           "NormErase": 0.6653},
+    "zh": {"BLEU": 39.5386, "COMET": 86.4535, "chrF++": 26.2463,
+           "FRD": 2.2483, "LAAL_CU": 3.4038, "RTF": 0.1804,
+           "NormErase": 1.1129},
+    "de": {"BLEU": 30.5413, "COMET": 84.5938, "chrF++": 57.9349,
+           "FRD": 2.2889, "LAAL_CU": 3.0360, "RTF": 0.2564,
+           "NormErase": 0.9165},
+    "es": {"BLEU": 24.2935, "COMET": 83.6717, "chrF++": 51.3681,
+           "FRD": 2.2575, "LAAL_CU": 2.4814, "RTF": 0.2413,
+           "NormErase": 0.6634},
+    "ja": {"BLEU": 29.6548, "COMET": 88.3570, "chrF++": 26.9311,
+           "FRD": 2.2435, "LAAL_CU": 3.6509, "RTF": 0.2407,
+           "NormErase": 1.3983},
+    "fr": {"BLEU": 40.1086, "COMET": 84.6889, "chrF++": 63.1014,
+           "FRD": 2.3169, "LAAL_CU": 2.6760, "RTF": 0.2567,
+           "NormErase": 0.7659},
 }
 
 
 def read_jsonl(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line]
 
 
 def main() -> None:

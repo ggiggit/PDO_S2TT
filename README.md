@@ -92,11 +92,13 @@ optimizer state, predictions, and metrics are kept in the
 ## Results
 
 The latest finite-window PDO checkpoint was evaluated on the same 647-example
-FLEURS TEST population in each of five directions (3,235 sessions total):
+FLEURS TEST population in each of five directions (3,235 sessions total) using
+the default `target_no_repeat_ngram_size = 3` (pass `--target-no-repeat-ngram-size 2`
+to `scripts/infer_fleurs.py` for legacy decoding comparison):
 
 | BLEU | COMET ×100 | chrF++ | FRD | stable LAAL-CU | normalized erasure | RTF |
 |--:|--:|--:|--:|--:|--:|--:|
-| 31.2355 | 85.1594 | 44.4709 | 2.2782 s | 3.0057 s | 0.9211 | 0.3213 |
+| 32.8274 | 85.5530 | 45.1164 | 2.2710 s | 3.0496 s | 0.9714 | 0.2351 |
 
 FRD and RTF depend on hardware and runtime. Quality, stable LAAL-CU, and
 revision metrics use the same definitions as the paper. The checkpoint kept

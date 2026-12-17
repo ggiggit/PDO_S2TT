@@ -122,7 +122,7 @@ class NativeTrueDualQwenDecoder:
         target_source_mode: str = "generated",
         source_adapter_name: Optional[str] = None,
         target_adapter_name: Optional[str] = None,
-        target_no_repeat_ngram_size: int = 2,
+        target_no_repeat_ngram_size: int = 3,
         source_no_repeat_ngram_size: int = 3,
         target_min_tokens_before_wait: int = 0,
         target_min_chunks_before_wait: int = 0,
@@ -469,6 +469,24 @@ class NativeTrueDualQwenDecoder:
             raise RuntimeError("call start() before decoding")
         return self.state
 
+    @staticmethod
+    def _physical_cache_length(past_key_values, logical_length: int) -> int:
+        if past_key_values is None:
+            return 0
+        get_seq_length = getattr(past_key_values, "get_seq_length", None)
+        if callable(get_seq_length):
+            return int(get_seq_length())
+        if isinstance(past_key_values, (tuple, list)):
+            if not past_key_values:
+                return 0
+            first_layer = past_key_values[0]
+            if isinstance(first_layer, (tuple, list)) and first_layer:
+                return int(first_layer[0].shape[-2])
+        raise TypeError(
+            "past_key_values must expose get_seq_length() or a legacy KV tuple; "
+            f"got {type(past_key_values).__name__} at logical length {logical_length}"
+        )
+
     @property
     def source_ids(self) -> list[int]:
         return [] if self.state is None else self.state.source_ids
@@ -624,7 +642,7 @@ class NativeTrueDualQwenDecoder:
         if self.target_forbidden_ids:
             current[:, list(self.target_forbidden_ids)] = float("-inf")
         branch = self._branch(True)
-        if not branch.emitted and self.target_leading_forbidden_ids:
+        if not branch.emitted and not generated and self.target_leading_forbidden_ids:
             current[:, list(self.target_leading_forbidden_ids)] = float("-inf")
         if self._target_should_force_content(current, generated):
             current[:, self.eos_id] = float("-inf")
@@ -838,7 +856,7 @@ class NativeTrueDualQwenDecoder:
             elif self.target_forbidden_ids:
                 current[:, list(self.target_forbidden_ids)] = float("-inf")
             if (
-                target and not branch.emitted and self.target_leading_forbidden_ids
+                target and not branch.emitted and not generated and self.target_leading_forbidden_ids
             ):
                 current[:, list(self.target_leading_forbidden_ids)] = float("-inf")
             if target and not history and self._target_should_force_content(
